@@ -1,0 +1,31 @@
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器与本地工具配置
+.vscode/
+.idea/
+.trae/
+.trae-html-share-packages/
+.screenshots/
+
+# 临时文件与日志
+*.tmp
+*.tmp-*
+*.log
+~$*
+*.bak
+*.swp
+
+# 测试 / 调试产物
+*.zip
+
+# Python 本地环境（本项目运行不需要）
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 依赖目录（本项目无第三方依赖，保留以防误入）
+node_modules/

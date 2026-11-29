@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>PixelCraft Studio · 像素动画工作室</title>
+  <link rel="stylesheet" href="css/style.css?v=studio5">
+</head>
+<body data-view="studio">
+  <!-- 开场动画：仅本会话首次进入时播放，详细控制见 js/splash.js -->
+  <div class="splash" id="splash" role="dialog" aria-modal="true" aria-label="PixelCraft Studio 开场动画">
+    <div class="splash-particles" id="splash-particles" aria-hidden="true"></div>
+    <div class="splash-center">
+      <div class="splash-logo" id="splash-logo" aria-hidden="true"></div>
+      <p class="splash-wordmark">PIXELCRAFT STUDIO</p>
+      <div class="splash-progress" aria-hidden="true"><span class="splash-bar"></span></div>
+      <button class="splash-audio-prompt" id="splash-audio-prompt" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 9.5h3.1L12 5.8v12.4L7.1 14.5H4z" fill="currentColor" stroke="none"></path>
+          <path d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6M17.8 6.6a8 8 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+        </svg>
+        <span>点击开启体验</span>
+      </button>
+    </div>
+    <button class="splash-sound" id="splash-sound" type="button" aria-label="关闭音效" aria-pressed="true" title="关闭音效">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path class="spk-body" d="M4 9.5h3.1L12 5.8v12.4L7.1 14.5H4z"></path>
+        <path class="spk-wave" d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6"></path>
+        <path class="spk-wave" d="M17.8 6.6a8 8 0 0 1 0 10.8"></path>
+        <line class="spk-slash" x1="4.6" y1="4.6" x2="19.4" y2="19.4"></line>
+      </svg>
+    </button>
+    <button class="splash-skip" id="splash-skip" type="button">跳过</button>
+  </div>
+
+  <div class="app">
+
+    <!-- 左侧主导航 -->
+    <aside class="studio-nav" aria-label="主导航">
+      <div class="nav-brand">
+        <svg class="nav-logo" viewBox="0 0 9 9" width="26" height="26" aria-hidden="true">
+          <rect width="9" height="9" rx="1.4" fill="#1a2234"/>
+          <rect x="1" y="1" width="3" height="3" fill="#8b5cf6"/>
+          <rect x="5" y="1" width="3" height="3" fill="#22d3ee"/>
+          <rect x="1" y="5" width="3" height="3" fill="#00e436"/>
+          <rect x="5" y="5" width="3" height="3" fill="#ff77a8"/>
+        </svg>
+        <div class="nav-brand-text">
+          <strong>PixelCraft</strong>
+          <small>STUDIO</small>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item is-active" type="button" data-view="studio" aria-current="page">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M2.5 7 8 2.8 13.5 7v6.2H2.5Z" fill="none" stroke="currentColor"
+                  stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M6.4 13.2V9.4h3.2v3.8" fill="none" stroke="currentColor"
+                  stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+          <span>Studio</span>
+        </button>
+        <button class="nav-item" type="button" data-view="gallery">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <rect x="2.2" y="2.2" width="5" height="5" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <rect x="8.8" y="2.2" width="5" height="5" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <rect x="2.2" y="8.8" width="5" height="5" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <rect x="8.8" y="8.8" width="5" height="5" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+          </svg>
+          <span>我的作品</span>
+        </button>
+        <button class="nav-item" type="button" data-view="favorites">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8L2.5 6.4l3.8-.5Z"
+                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          </svg>
+          <span>收藏夹</span>
+        </button>
+        <button class="nav-item" type="button" data-view="editor" id="nav-editor" hidden>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M3 13.2 3.7 10l6.4-6.4 2.3 2.3-6.4 6.4L3 13.2Z" fill="none"
+                  stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          </svg>
+          <span>继续编辑</span>
+        </button>
+        <button class="nav-item nav-item-new" id="nav-new" type="button">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>新建作品</span>
+        </button>
+      </nav>
+
+      <p class="nav-foot">本地存储 · 无需账号<br>作品仅保存在当前浏览器</p>
+    </aside>
+
+    <div class="workspace">
+
+      <!-- 顶部工具栏（编辑器） -->
+      <header class="header" id="editor-header">
+        <div class="header-context">
+          <span class="context-dot" aria-hidden="true"></span>
+          <div class="context-text">
+            <strong>编辑器</strong>
+            <small>像素级绘制 · 多帧动画</small>
+          </div>
+        </div>
+        <div class="header-actions">
+          <input id="project-name" class="name-input" type="text" maxlength="40"
+                 value="未命名作品" disabled aria-label="作品名称">
+          <button id="btn-save" class="btn" type="button" disabled>保存</button>
+          <button id="btn-library" class="btn" type="button">作品库</button>
+          <button id="btn-new" class="btn" type="button">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            新建画布
+          </button>
+          <button id="btn-export-sheet" class="btn" type="button" disabled>导出精灵图</button>
+          <button id="btn-export" class="btn btn-primary" type="button" disabled>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M8 2v8m0 0 3-3m-3 3L5 7M3 13h10" stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            导出 PNG
+          </button>
+        </div>
+      </header>
+
+      <!-- 编辑器 -->
+      <div class="view editor-view" id="view-editor" hidden>
+
+        <!-- 左侧工具区 -->
+        <aside class="panel panel-left" aria-label="工具">
+          <h2 class="panel-title">工具</h2>
+          <div class="tool-list">
+            <button class="tool-btn is-active" type="button" data-tool="pen" aria-pressed="true">
+              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                <path d="M4 16.5 4.8 13l8-8 2.6 2.6-8 8L4 16.5Z" fill="none" stroke="currentColor"
+                      stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M11.6 6.2 13.8 8.4" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              <span>画笔</span>
+            </button>
+            <button class="tool-btn" type="button" data-tool="eraser" aria-pressed="false">
+              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                <path d="m5 12 5.6-5.6a1.8 1.8 0 0 1 2.5 0l1.5 1.5a1.8 1.8 0 0 1 0 2.5L11.5 14H7.4L5 11.6Z"
+                      fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M9.2 15.4h6.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span>橡皮</span>
+            </button>
+          </div>
+
+          <div class="history-actions">
+            <button id="btn-undo" class="btn" type="button" disabled>↶ 撤销</button>
+            <button id="btn-redo" class="btn" type="button" disabled>↷ 重做</button>
+          </div>
+
+          <p class="panel-hint">按住鼠标左键拖动绘制</p>
+        </aside>
+
+        <!-- 中间画布区 -->
+        <main class="stage">
+          <div class="canvas-frame" id="canvas-frame">
+            <canvas id="paint-canvas" width="32" height="32"></canvas>
+            <div class="canvas-grid" aria-hidden="true"></div>
+          </div>
+          <div class="stage-meta">
+            <span id="meta-size">—</span>
+          </div>
+        </main>
+
+        <!-- 右侧属性区 -->
+        <aside class="panel panel-right" aria-label="属性">
+          <section class="section">
+            <h2 class="panel-title">颜色</h2>
+            <div class="color-current">
+              <span class="color-swatch" id="color-swatch" aria-hidden="true"></span>
+              <span class="color-value" id="color-value">#000000</span>
+              <label class="btn btn-ghost color-pick">
+                自定义
+                <input type="color" id="color-input" value="#000000" aria-label="自定义颜色">
+              </label>
+            </div>
+            <div class="palette" id="palette"></div>
+          </section>
+
+          <section class="section">
+            <h2 class="panel-title">画布</h2>
+            <dl class="info-list">
+              <div><dt>尺寸</dt><dd id="info-size">—</dd></div>
+              <div><dt>说明</dt><dd>尺寸创建后不可更改</dd></div>
+            </dl>
+            <button id="btn-clear" class="btn btn-block" type="button" disabled>清空当前帧</button>
+          </section>
+
+          <section class="section">
+            <h2 class="panel-title">洋葱皮</h2>
+            <label class="toggle-row">
+              <input type="checkbox" id="onion-toggle">
+              <span>显示上一帧（参考）</span>
+            </label>
+            <div class="opacity-row">
+              <span class="opacity-label">透明度</span>
+              <input type="range" id="onion-opacity" min="5" max="80" step="5" value="25" aria-label="洋葱皮透明度">
+              <span class="opacity-value" id="onion-opacity-value">25%</span>
+            </div>
+          </section>
+        </aside>
+
+        <!-- 底部时间轴 -->
+        <footer class="timeline" aria-label="动画时间轴">
+          <div class="timeline-head">
+            <h2 class="panel-title">时间轴</h2>
+            <span class="frame-count" id="frame-count">0 帧</span>
+
+            <div class="playback">
+              <button id="btn-play" class="btn btn-sm btn-primary" type="button" disabled>▶ 播放</button>
+              <button id="btn-pause" class="btn btn-sm" type="button" disabled>⏸ 暂停</button>
+              <button id="btn-stop" class="btn btn-sm" type="button" disabled>■ 停止</button>
+              <label class="fps-control">
+                <span>FPS</span>
+                <input type="range" id="fps-range" min="1" max="24" step="1" value="8" aria-label="播放帧率">
+                <input type="number" id="fps-number" min="1" max="24" step="1" value="8" aria-label="播放帧率数值">
+              </label>
+            </div>
+
+            <div class="timeline-actions">
+              <button id="btn-add-frame" class="btn btn-sm" type="button" disabled>＋ 新增帧</button>
+              <button id="btn-dup-frame" class="btn btn-sm" type="button" disabled>复制帧</button>
+              <button id="btn-del-frame" class="btn btn-sm" type="button" disabled>删除帧</button>
+            </div>
+          </div>
+          <div class="frame-list" id="frame-list"></div>
+        </footer>
+      </div>
+
+      <!-- Studio 首页 -->
+      <section class="view studio-view" id="view-studio" hidden>
+        <div class="studio-inner">
+
+          <section class="hero">
+            <div class="hero-deco" aria-hidden="true"></div>
+            <div class="hero-brand">
+              <svg class="hero-logo" viewBox="0 0 9 9" width="46" height="46" aria-hidden="true">
+                <rect width="9" height="9" rx="1.2" fill="#101728"/>
+                <rect x="1" y="1" width="3" height="3" fill="#8b5cf6"/>
+                <rect x="5" y="1" width="3" height="3" fill="#22d3ee"/>
+                <rect x="1" y="5" width="3" height="3" fill="#00e436"/>
+                <rect x="5" y="5" width="3" height="3" fill="#ff77a8"/>
+              </svg>
+              <div>
+                <h1>PixelCraft Studio</h1>
+                <p class="hero-sub">PIXEL ART &amp; ANIMATION STUDIO</p>
+              </div>
+            </div>
+
+            <div class="hero-main">
+              <h2>把灵感画进像素里</h2>
+              <p>从 16×16 的小图标到 256×256 的场景动画，在同一个工作室完成绘制、编排、播放与导出。</p>
+              <div class="hero-actions">
+                <button id="btn-studio-new" class="btn btn-primary btn-lg" type="button">＋ 新建作品</button>
+                <button id="btn-studio-browse" class="btn btn-lg" type="button">浏览作品 →</button>
+              </div>
+            </div>
+
+            <div class="stats" aria-label="数据统计">
+              <div class="stat">
+                <span class="stat-value" id="stat-total">0</span>
+                <small>作品总数</small>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="stat-fav">0</span>
+                <small>收藏作品</small>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="stat-recent">0</span>
+                <small>最近 7 天编辑</small>
+              </div>
+            </div>
+          </section>
+
+          <section class="studio-section">
+            <div class="section-head">
+              <h2>最近作品</h2>
+              <button id="btn-studio-all" class="btn btn-sm btn-ghost" type="button">查看全部 →</button>
+            </div>
+            <div class="recent-grid" id="studio-recent-list"></div>
+            <p class="empty-note" id="studio-empty" hidden>
+              还没有作品。点击「新建作品」，从 16×16 的小图标开始。
+            </p>
+          </section>
+        </div>
+      </section>
+
+      <!-- 作品画廊 -->
+      <section class="view gallery-view" id="view-gallery" hidden>
+        <div class="gallery-inner">
+          <div class="gallery-head">
+            <div class="gallery-title-block">
+              <h1 id="gallery-title">我的作品</h1>
+              <p id="gallery-subtitle">共 0 件作品</p>
+            </div>
+            <div class="gallery-tools">
+              <label class="search-box">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="m10.2 10.2 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <input id="gallery-search" type="search" placeholder="搜索作品名称" autocomplete="off"
+                       aria-label="搜索作品名称">
+              </label>
+              <div class="segmented" id="gallery-filter" role="group" aria-label="筛选作品">
+                <button type="button" data-filter="all" class="is-active">全部</button>
+                <button type="button" data-filter="favorite">仅收藏</button>
+              </div>
+              <label class="sort-box">
+                <span>排序</span>
+                <select id="gallery-sort" aria-label="排序方式">
+                  <option value="updated">最近修改</option>
+                  <option value="name">名称</option>
+                  <option value="created">创建时间</option>
+                </select>
+              </label>
+              <button id="btn-gallery-new" class="btn btn-primary" type="button">＋ 新建</button>
+            </div>
+          </div>
+          <div class="work-grid" id="gallery-grid"></div>
+          <p class="empty-note" id="gallery-empty" hidden></p>
+        </div>
+      </section>
+
+      <!-- 作品详情与独立预览 -->
+      <section class="view detail-view" id="view-detail" hidden>
+        <div class="detail-inner">
+          <div class="detail-topbar">
+            <button id="btn-detail-back" class="btn btn-sm btn-ghost" type="button">← 返回作品画廊</button>
+            <div class="detail-top-actions">
+              <button id="btn-detail-fav" class="btn btn-sm" type="button" aria-pressed="false">☆ 收藏</button>
+              <button id="btn-detail-edit" class="btn btn-primary" type="button">编辑作品</button>
+            </div>
+          </div>
+
+          <div id="detail-content">
+            <div class="detail-grid">
+              <section class="preview-card" aria-label="作品动画预览">
+                <div class="preview-stage" id="detail-stage">
+                  <canvas id="detail-canvas" width="32" height="32"></canvas>
+                  <span class="preview-badge" id="detail-frame-badge">1 / 1</span>
+                </div>
+                <div class="preview-controls">
+                  <button id="detail-play" class="btn btn-sm btn-primary" type="button">▶ 播放</button>
+                  <button id="detail-pause" class="btn btn-sm" type="button" disabled>⏸ 暂停</button>
+                  <button id="detail-restart" class="btn btn-sm" type="button">↺ 重播</button>
+                  <label class="loop-toggle">
+                    <input type="checkbox" id="detail-loop" checked>
+                    <span>循环</span>
+                  </label>
+                  <span class="preview-fps" id="detail-fps">—</span>
+                </div>
+              </section>
+
+              <aside class="detail-info" aria-label="作品信息">
+                <p class="detail-kicker">PIXELCRAFT STUDIO</p>
+                <h1 class="detail-name" id="detail-name">—</h1>
+                <p class="detail-fav-state" id="detail-fav-state">未收藏</p>
+
+                <dl class="detail-meta">
+                  <div><dt>画布尺寸</dt><dd id="detail-size">—</dd></div>
+                  <div><dt>动画帧数</dt><dd id="detail-frames">—</dd></div>
+                  <div><dt>播放帧率</dt><dd id="detail-fps-value">—</dd></div>
+                  <div><dt>最后修改</dt><dd id="detail-updated">—</dd></div>
+                </dl>
+
+                <p class="detail-note">预览为只读视图，不会修改作品的像素数据，也不影响编辑器的播放状态。</p>
+              </aside>
+            </div>
+          </div>
+
+          <div class="detail-error" id="detail-error" hidden>
+            <h2>无法打开这个作品</h2>
+            <p id="detail-error-msg">作品数据不存在或已损坏。</p>
+            <button id="btn-detail-error-back" class="btn btn-primary" type="button">返回作品画廊</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- 新建画布：唯一的尺寸选择入口 -->
+  <div class="modal" id="size-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="size-modal-title">
+      <h2 id="size-modal-title" class="modal-title">新建画布</h2>
+      <p class="modal-desc">选择预设尺寸，或在下方自定义。创建后不可更改。</p>
+
+      <div class="size-options">
+        <button class="size-card" type="button" data-width="16" data-height="16">
+          <strong>16 × 16</strong>
+          <span>图标 / 表情</span>
+        </button>
+        <button class="size-card" type="button" data-width="32" data-height="32">
+          <strong>32 × 32</strong>
+          <span>小角色 / 道具</span>
+        </button>
+        <button class="size-card" type="button" data-width="64" data-height="64">
+          <strong>64 × 64</strong>
+          <span>角色 / 细节</span>
+        </button>
+        <button class="size-card" type="button" data-width="96" data-height="96">
+          <strong>96 × 96</strong>
+          <span>中型场景</span>
+        </button>
+        <button class="size-card" type="button" data-width="128" data-height="128">
+          <strong>128 × 128</strong>
+          <span>场景 / 动画</span>
+        </button>
+        <button class="size-card" type="button" data-width="256" data-height="256">
+          <strong>256 × 256</strong>
+          <span>精细插画</span>
+        </button>
+      </div>
+
+      <div class="custom-size">
+        <h3 class="custom-title">自定义尺寸</h3>
+        <div class="custom-row">
+          <label class="field">
+            <span>宽</span>
+            <input id="custom-width" type="number" min="8" max="256" step="1" value="32" inputmode="numeric">
+          </label>
+          <span class="times">×</span>
+          <label class="field">
+            <span>高</span>
+            <input id="custom-height" type="number" min="8" max="256" step="1" value="32" inputmode="numeric">
+          </label>
+          <button id="btn-custom-create" class="btn btn-primary" type="button">创建</button>
+        </div>
+        <p class="form-hint">宽、高均为 8～256 的整数，且总像素不超过 65536。</p>
+        <p class="form-error" id="size-error" role="alert" hidden></p>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-cancel-size" class="btn" type="button" hidden>取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导出精灵图 -->
+  <div class="modal" id="sheet-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <h2 class="modal-title" id="sheet-title">导出精灵图</h2>
+      <p class="modal-desc">全部帧按从左到右、从上到下排列，导出为一张 PNG。</p>
+      <dl class="info-list sheet-info">
+        <div><dt>帧数</dt><dd id="sheet-frames">—</dd></div>
+        <div><dt>单帧尺寸</dt><dd id="sheet-frame-size">—</dd></div>
+        <div>
+          <dt>每行帧数</dt>
+          <dd><input type="number" id="sheet-per-row" class="inline-number" min="1" max="8" step="1"
+                     value="4" aria-label="每行帧数"></dd>
+        </div>
+        <div><dt>精灵图尺寸</dt><dd id="sheet-size">—</dd></div>
+      </dl>
+      <div class="modal-actions">
+        <button id="btn-sheet-cancel" class="btn" type="button">取消</button>
+        <button id="btn-sheet-export" class="btn btn-primary" type="button">导出 PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作品库 -->
+  <div class="modal" id="library-modal" hidden>
+    <div class="modal-card library-card" role="dialog" aria-modal="true" aria-labelledby="library-title">
+      <h2 class="modal-title" id="library-title">作品库</h2>
+      <p class="modal-desc">作品保存在当前浏览器本地，清理浏览器数据会导致丢失。</p>
+      <div class="library-list" id="library-list"></div>
+      <div class="modal-actions">
+        <button id="btn-library-close" class="btn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="js/state.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/onion.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/exporter.js?v=phase4"></script>
+  <script src="js/playback.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/ui.js?v=phase4"></script>
+  <script src="js/detail.js"></script>
+  <script src="js/studio.js?v=phase4"></script>
+  <script src="js/splash.js?v=splash1"></script>
+  <script src="js/main.js?v=phase4"></script>
+</body>
+</html>
