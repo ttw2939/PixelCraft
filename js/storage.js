@@ -8,11 +8,14 @@
   const VERSION = 1;
   const INDEX_KEY = 'pixelcraft:index:v1';
   const PROJECT_PREFIX = 'pixelcraft:project:';
-  const MIN_SIZE = 8;
-  const MAX_SIZE = 256;
-  const MAX_PIXELS = 65536;
   const MAX_FRAMES = 300;
   const MAX_NAME = 40;
+
+  /** 尺寸上限以 state 为单一来源；保留兜底值，避免加载顺序变化时失效。 */
+  function sizeLimits() {
+    if (PC.state && PC.state.limits) return PC.state.limits;
+    return { min: 8, max: 512, maxPixels: 262144 };
+  }
 
   function bytesToBase64(bytes) {
     let binary = '';
@@ -44,21 +47,12 @@
     const name = err && err.name ? err.name : '';
     const code = err ? err.code : 0;
     if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014) {
-      return '保存失败：浏览器本地存储空间不足，请删除部分作品后重试。';
+      return '保存失败：浏览器本地存储空间不足。请减少帧数或改用更小画布，或删除不再需要的作品后重试。';
     }
     return '保存失败：' + ((err && err.message) || '未知错误') + '。';
   }
 
-  function readIndex() {
-    const raw = safeGet(INDEX_KEY);
-    if (!raw) return [];
-    let parsed;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (err) {
-      return [];
-    }
-    if (!Array.isArray(parsed)) return [];
+  function parseIndexList(parsed) {
     return parsed.filter(function (item) {
       return item && typeof item.id === 'string' &&
         typeof item.name === 'string' &&
@@ -81,6 +75,45 @@
     });
   }
 
+  function readIndex() {
+    const raw = safeGet(INDEX_KEY);
+    if (!raw) return [];
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return [];
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parseIndexList(parsed);
+  }
+
+  /**
+   * 保存前严格读取索引：读取失败或内容损坏时返回错误，
+   * 避免把已有索引覆盖成空列表，导致其他作品从列表消失。
+   */
+  function readIndexForWrite(action) {
+    const label = action || '保存';
+    let raw;
+    try {
+      raw = localStorage.getItem(INDEX_KEY);
+    } catch (err) {
+      return { ok: false, error: label + '失败：无法读取本地作品索引。为避免覆盖已有作品，本次' + label + '已取消。' };
+    }
+    if (!raw) return { ok: true, list: [] };
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return { ok: false, error: label + '失败：本地作品索引已损坏。为避免覆盖已有作品，本次' + label + '已取消。' };
+    }
+    if (!Array.isArray(parsed)) {
+      return { ok: false, error: label + '失败：本地作品索引格式异常。为避免覆盖已有作品，本次' + label + '已取消。' };
+    }
+    return { ok: true, list: parseIndexList(parsed) };
+  }
+
   function writeIndex(list) {
     localStorage.setItem(INDEX_KEY, JSON.stringify(list));
   }
@@ -98,36 +131,56 @@
   function saveWork(project) {
     if (!project) return { ok: false, error: '当前没有可保存的作品。' };
 
-    const encodedFrames = project.frames.map(function (frame) {
-      return bytesToBase64(frame.pixels);
-    });
-
-    const record = {
-      version: VERSION,
-      id: project.id,
-      name: project.name || '未命名作品',
-      width: project.width,
-      height: project.height,
-      fps: project.fps,
-      currentIndex: project.currentIndex,
-      updatedAt: Date.now(),
-      frames: encodedFrames
-    };
+    // 先确认索引可读，避免后续写入失败时把已有索引覆盖成空列表。
+    const indexState = readIndexForWrite();
+    if (!indexState.ok) return { ok: false, error: indexState.error };
 
     const projectKey = PROJECT_PREFIX + project.id;
-    const previous = safeGet(projectKey);
+    let previous;
+    try {
+      previous = localStorage.getItem(projectKey);
+    } catch (err) {
+      return { ok: false, error: '保存失败：无法读取原作品数据。为避免覆盖已有作品，本次保存已取消。' };
+    }
+
+    let encodedFrames;
+    let record;
+    try {
+      encodedFrames = project.frames.map(function (frame) {
+        return bytesToBase64(frame.pixels);
+      });
+
+      record = {
+        version: VERSION,
+        id: project.id,
+        name: project.name || '未命名作品',
+        width: project.width,
+        height: project.height,
+        fps: project.fps,
+        currentIndex: project.currentIndex,
+        updatedAt: Date.now(),
+        frames: encodedFrames
+      };
+    } catch (err) {
+      return { ok: false, error: '保存失败：像素数据编码失败（' + ((err && err.message) || '未知错误') + '）。' };
+    }
 
     try {
       localStorage.setItem(projectKey, JSON.stringify(record));
     } catch (err) {
+      // setItem 失败时旧值通常保持不变；仍尝试恢复一次，最大限度保护上次成功保存的数据。
+      try {
+        if (previous === null) localStorage.removeItem(projectKey);
+        else localStorage.setItem(projectKey, previous);
+      } catch (restoreErr) { /* 旧数据可能仍在，忽略恢复失败 */ }
       return { ok: false, error: quotaMessage(err) };
     }
 
-    const existing = readIndex().filter(function (item) {
+    const existing = indexState.list.filter(function (item) {
       return item.id === project.id;
     })[0];
 
-    const index = readIndex().filter(function (item) {
+    const index = indexState.list.filter(function (item) {
       return item.id !== project.id;
     });
     index.unshift({
@@ -145,12 +198,21 @@
     try {
       writeIndex(index);
     } catch (err) {
-      // 索引写不进去就回滚作品数据，避免出现"有数据、无条目"的孤儿记录
+      // 索引写不进去就回滚作品数据，避免出现"数据已更新、索引仍旧"的不一致。
+      let rollbackOk = true;
       try {
         if (previous === null) localStorage.removeItem(projectKey);
         else localStorage.setItem(projectKey, previous);
-      } catch (rollbackErr) { /* 回滚失败时保持原状 */ }
-      return { ok: false, error: quotaMessage(err) };
+      } catch (rollbackErr) {
+        rollbackOk = false;
+      }
+      const message = quotaMessage(err);
+      return {
+        ok: false,
+        error: rollbackOk
+          ? message
+          : message + ' 恢复上次成功保存的数据时再次失败，请勿刷新页面，建议先导出当前作品备份。'
+      };
     }
 
     return { ok: true };
@@ -160,9 +222,10 @@
   function normalize(data) {
     if (!data || typeof data !== 'object') return null;
     if (!Number.isInteger(data.width) || !Number.isInteger(data.height)) return null;
-    if (data.width < MIN_SIZE || data.width > MAX_SIZE) return null;
-    if (data.height < MIN_SIZE || data.height > MAX_SIZE) return null;
-    if (data.width * data.height > MAX_PIXELS) return null;
+    const limits = sizeLimits();
+    if (data.width < limits.min || data.width > limits.max) return null;
+    if (data.height < limits.min || data.height > limits.max) return null;
+    if (data.width * data.height > limits.maxPixels) return null;
     if (!Array.isArray(data.frames) || !data.frames.length || data.frames.length > MAX_FRAMES) return null;
 
     const expected = data.width * data.height * 4;
@@ -218,18 +281,24 @@
 
   function deleteWork(id) {
     if (!id) return { ok: false, error: '作品不存在。' };
-    try {
-      localStorage.removeItem(PROJECT_PREFIX + id);
-    } catch (err) { /* 忽略删除失败，下面仍会尝试清理索引 */ }
 
-    const index = readIndex().filter(function (item) {
+    const indexState = readIndexForWrite('删除');
+    if (!indexState.ok) return { ok: false, error: indexState.error };
+
+    const index = indexState.list.filter(function (item) {
       return item.id !== id;
     });
     try {
+      // 先写索引再删数据：索引写失败时原作品完全不受影响；
+      // 数据删除失败只会留下不可见的残留记录，不影响其他作品。
       writeIndex(index);
     } catch (err) {
       return { ok: false, error: '删除失败：' + ((err && err.message) || '未知错误') + '。' };
     }
+
+    try {
+      localStorage.removeItem(PROJECT_PREFIX + id);
+    } catch (err) { /* 数据残留但已从列表移除，不影响其他作品 */ }
     return { ok: true };
   }
 
@@ -252,7 +321,9 @@
 
   /** 收藏状态只改索引，不触碰像素数据。 */
   function setFavorite(id, value) {
-    const index = readIndex();
+    const indexState = readIndexForWrite('收藏');
+    if (!indexState.ok) return { ok: false, error: indexState.error };
+    const index = indexState.list;
     const item = index.filter(function (w) { return w.id === id; })[0];
     if (!item) return { ok: false, error: '作品不存在。' };
     item.favorite = !!value;
@@ -272,6 +343,9 @@
     const current = readProjectRaw(id);
     if (!current.ok) return current;
 
+    const indexState = readIndexForWrite('重命名');
+    if (!indexState.ok) return { ok: false, error: indexState.error };
+
     const data = current.data;
     const updatedAt = Date.now();
     data.name = next;
@@ -284,7 +358,7 @@
       return { ok: false, error: quotaMessage(err) };
     }
 
-    const index = readIndex();
+    const index = indexState.list;
     const item = index.filter(function (w) { return w.id === id; })[0];
     if (item) {
       item.name = next;
@@ -303,6 +377,9 @@
   function duplicateWork(id) {
     const current = readProjectRaw(id);
     if (!current.ok) return { ok: false, error: current.error };
+
+    const indexState = readIndexForWrite('复制');
+    if (!indexState.ok) return { ok: false, error: indexState.error };
 
     const data = current.data;
     const newId = newWorkId();
@@ -323,7 +400,7 @@
       return { ok: false, error: quotaMessage(err) };
     }
 
-    const index = readIndex();
+    const index = indexState.list;
     index.unshift({
       id: newId,
       name: record.name,

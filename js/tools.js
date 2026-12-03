@@ -9,6 +9,7 @@
   let drawing = false;
   let strokeDirty = false;
   let last = null;
+  let pointerId = null;
 
   function hexToRgba(hex) {
     const match = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -81,6 +82,7 @@
 
     drawing = true;
     last = null;
+    pointerId = event.pointerId;
     PC.history.beginStroke();
     if (canvas.setPointerCapture) {
       try { canvas.setPointerCapture(event.pointerId); } catch (err) { /* 忽略 */ }
@@ -104,10 +106,28 @@
     if (PC.history.commitStroke() && PC.state.markDirty) {
       PC.state.markDirty();
     }
+    if (canvas && pointerId !== null && canvas.hasPointerCapture) {
+      try {
+        if (canvas.hasPointerCapture(pointerId)) {
+          canvas.releasePointerCapture(pointerId);
+        }
+      } catch (err) { /* 忽略 */ }
+    }
+    pointerId = null;
     if (strokeDirty) {
       strokeDirty = false;
       PC.state.emit();
     }
+  }
+
+  /**
+   * 中断当前未完成笔画（例如绘画中按下中键平移、失焦、切标签页）。
+   * 复用正常结束流程：已画出的像素会作为一条完整历史记录提交，
+   * 不会影响更早的笔画，也不会留下悬空的撤销快照。
+   */
+  function cancelStroke() {
+    if (!drawing) return;
+    endStroke();
   }
 
   function attach(canvasEl) {
@@ -118,5 +138,5 @@
     window.addEventListener('pointercancel', endStroke);
   }
 
-  PC.tools = { attach: attach };
+  PC.tools = { attach: attach, cancelStroke: cancelStroke };
 })(window.PC = window.PC || {});

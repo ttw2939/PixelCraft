@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>PixelCraft Studio · 像素动画工作室</title>
-  <link rel="stylesheet" href="css/style.css?v=studio5">
+  <link rel="stylesheet" href="css/style.css?v=convert6">
 </head>
 <body data-view="studio">
   <!-- 开场动画：仅本会话首次进入时播放，详细控制见 js/splash.js -->
@@ -77,6 +77,16 @@
                   fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
           </svg>
           <span>收藏夹</span>
+        </button>
+        <button class="nav-item" type="button" data-view="convert">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.4" fill="none"
+                  stroke="currentColor" stroke-width="1.3"/>
+            <circle cx="5.7" cy="6.1" r="1.1" fill="currentColor"/>
+            <path d="m3.5 11.7 3.1-3 2.2 2.1 1.8-1.6 2.1 2.5" fill="none"
+                  stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          </svg>
+          <span>图片转换</span>
         </button>
         <button class="nav-item" type="button" data-view="editor" id="nav-editor" hidden>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -164,12 +174,25 @@
 
         <!-- 中间画布区 -->
         <main class="stage">
-          <div class="canvas-frame" id="canvas-frame">
-            <canvas id="paint-canvas" width="32" height="32"></canvas>
-            <div class="canvas-grid" aria-hidden="true"></div>
+          <div class="canvas-viewport" id="canvas-viewport">
+            <div class="canvas-frame" id="canvas-frame">
+              <canvas id="paint-canvas" width="32" height="32"></canvas>
+              <div class="canvas-grid" id="canvas-grid" aria-hidden="true"></div>
+            </div>
           </div>
           <div class="stage-meta">
             <span id="meta-size">—</span>
+          </div>
+          <div class="zoom-bar" role="toolbar" aria-label="画布视图控制">
+            <button id="zoom-out" class="zoom-btn" type="button" title="缩小" aria-label="缩小">−</button>
+            <span class="zoom-value" id="zoom-value" aria-live="polite">100%</span>
+            <button id="zoom-in" class="zoom-btn" type="button" title="放大" aria-label="放大">＋</button>
+            <span class="zoom-sep" aria-hidden="true"></span>
+            <button id="zoom-fit" class="zoom-btn zoom-btn-text" type="button">适应窗口</button>
+            <button id="zoom-reset" class="zoom-btn zoom-btn-text" type="button">恢复默认视图</button>
+            <button id="zoom-grid" class="zoom-btn zoom-btn-text is-active" type="button"
+                    aria-pressed="true">网格</button>
+            <span class="zoom-hint" aria-hidden="true">滚轮缩放 · 中键平移</span>
           </div>
         </main>
 
@@ -260,7 +283,7 @@
 
             <div class="hero-main">
               <h2>把灵感画进像素里</h2>
-              <p>从 16×16 的小图标到 256×256 的场景动画，在同一个工作室完成绘制、编排、播放与导出。</p>
+              <p>从 16×16 的小图标到 512×512 的场景动画，在同一个工作室完成绘制、编排、播放与导出。</p>
               <div class="hero-actions">
                 <button id="btn-studio-new" class="btn btn-primary btn-lg" type="button">＋ 新建作品</button>
                 <button id="btn-studio-browse" class="btn btn-lg" type="button">浏览作品 →</button>
@@ -388,6 +411,195 @@
         </div>
       </section>
 
+      <!-- 图片像素艺术转换：基础像素化与独立 PNG 导出 -->
+      <section class="view convert-view" id="view-convert" hidden>
+        <div class="convert-inner">
+          <header class="convert-head">
+            <div class="convert-head-text">
+              <h1>图片转像素画</h1>
+              <p>导入本地图片，在浏览器内转换为像素风格。图片不会上传，所有处理都留在当前设备。</p>
+            </div>
+            <span class="convert-phase">导入画布</span>
+          </header>
+
+          <div class="convert-layout">
+            <!-- 导入区 -->
+            <aside class="convert-card convert-import">
+              <h2 class="panel-title">导入图片</h2>
+              <label class="convert-drop" id="convert-drop" for="convert-file" tabindex="0" role="button">
+                <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+                  <rect x="3" y="4.5" width="18" height="15" rx="2.2" fill="none"
+                        stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="8.2" cy="9.4" r="1.6" fill="currentColor"/>
+                  <path d="m4.6 17 5-5 3.4 3.2 2.8-2.4 3.4 4.2" fill="none"
+                        stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <strong>选择本地图片</strong>
+                <span>支持 PNG / JPG / JPEG / WebP</span>
+                <input id="convert-file" class="convert-file-input" type="file" tabindex="-1"
+                       accept="image/png,image/jpeg,image/webp">
+              </label>
+              <p class="convert-file-info" id="convert-file-info">尚未选择图片</p>
+              <p class="convert-hint">支持 PNG / JPG / JPEG / WebP，单文件 ≤30 MB，源图 ≤24 MP / 单边 ≤12000 px。图片不会上传。</p>
+            </aside>
+
+            <!-- 预览区 -->
+            <section class="convert-card convert-preview">
+              <div class="convert-section-head">
+                <h2 class="panel-title">预览对比</h2>
+                <span class="convert-status" id="convert-status" role="status">等待导入图片</span>
+              </div>
+              <div class="convert-compare">
+                <figure class="convert-preview-item">
+                  <figcaption>原图</figcaption>
+                  <div class="convert-preview-box" id="convert-original-box">
+                    <canvas id="convert-original-canvas" width="512" height="512"
+                            aria-label="原图预览"></canvas>
+                    <p class="convert-placeholder" id="convert-original-placeholder">选择图片后显示原图</p>
+                  </div>
+                </figure>
+                <figure class="convert-preview-item">
+                  <figcaption>像素结果</figcaption>
+                  <div class="convert-preview-box" id="convert-result-box">
+                    <canvas id="convert-result-canvas" width="512" height="512"
+                            aria-label="像素结果预览"></canvas>
+                    <p class="convert-placeholder" id="convert-result-placeholder">导入后生成像素结果</p>
+                  </div>
+                </figure>
+              </div>
+              <dl class="convert-metrics">
+                <div>
+                  <dt>原图尺寸</dt>
+                  <dd id="convert-original-size">—</dd>
+                </div>
+                <div>
+                  <dt>网格尺寸</dt>
+                  <dd id="convert-grid-size">—</dd>
+                </div>
+                <div>
+                  <dt>PNG 输出</dt>
+                  <dd id="convert-output-size">—</dd>
+                </div>
+                <div>
+                  <dt>调色板</dt>
+                  <dd id="convert-palette-size">—</dd>
+                </div>
+              </dl>
+              <p class="convert-hint">预览为显示缩放；导出以网格尺寸 × 放大倍数为准，预览尺寸不影响真实像素数据。</p>
+              <div class="convert-export-row">
+                <button id="btn-convert-export" class="btn btn-primary" type="button" disabled
+                        title="导入图片并生成结果后可用">导出 PNG</button>
+                <span class="convert-export-note">按转换结果独立生成 PNG，保留透明通道。</span>
+              </div>
+            </section>
+
+            <!-- 预设与参数 -->
+            <aside class="convert-card convert-controls">
+              <section class="convert-control-group">
+                <div class="convert-section-head">
+                  <h2 class="panel-title">风格预设</h2>
+                  <span class="convert-preset-state is-custom" id="convert-preset-state"
+                        role="status" aria-live="polite">自定义</span>
+                </div>
+                <div class="convert-presets" id="convert-presets" role="group" aria-label="风格预设">
+                  <button class="convert-preset" type="button" data-preset="8bit"
+                          aria-pressed="false">8-bit 复古</button>
+                  <button class="convert-preset" type="button" data-preset="16bit"
+                          aria-pressed="false">16-bit 游戏</button>
+                  <button class="convert-preset" type="button" data-preset="modern"
+                          aria-pressed="false">现代像素插画</button>
+                  <button class="convert-preset" type="button" data-preset="dither"
+                          aria-pressed="false">复古抖动</button>
+                </div>
+                <p class="convert-hint">点击预设会同时调整像素密度、颜色数、抖动、Bayer 强度、轮廓增强与色块优化；手动调整任一参数后显示「自定义」。</p>
+              </section>
+
+              <section class="convert-control-group">
+                <h2 class="panel-title">参数</h2>
+
+                <div class="convert-field">
+                  <label for="convert-density">像素密度（网格长边）</label>
+                  <div class="convert-range-row">
+                    <input id="convert-density" type="range" min="16" max="512" step="8" value="64">
+                    <output id="convert-density-value" for="convert-density">64 px</output>
+                  </div>
+                  <p class="convert-hint">网格不会超过源图长边；短边不足 8 px 时用透明留边补齐，不拉伸。</p>
+                </div>
+
+                <div class="convert-field">
+                  <label for="convert-scale">导出放大（最近邻）</label>
+                  <select id="convert-scale">
+                    <option value="1">1× · 原始网格</option>
+                    <option value="2">2×</option>
+                    <option value="4" selected>4×</option>
+                    <option value="8">8×</option>
+                  </select>
+                </div>
+
+                <div class="convert-field">
+                  <label for="convert-colors">颜色数量（调色板上限）</label>
+                  <select id="convert-colors">
+                    <option value="8">8 色</option>
+                    <option value="16" selected>16 色</option>
+                    <option value="32">32 色</option>
+                    <option value="64">64 色</option>
+                    <option value="128">128 色</option>
+                  </select>
+                  <p class="convert-hint">Median Cut 按实际颜色分布生成；透明像素不参与，实际颜色数可能低于上限。</p>
+                </div>
+
+                <div class="convert-field">
+                  <label for="convert-dither">抖动方式</label>
+                  <select id="convert-dither">
+                    <option value="none" selected>无抖动</option>
+                    <option value="bayer">Bayer 有序</option>
+                    <option value="floyd">Floyd–Steinberg</option>
+                    <option value="atkinson">Atkinson</option>
+                  </select>
+                </div>
+
+                <div class="convert-field is-disabled" id="convert-bayer-field">
+                  <label for="convert-bayer">Bayer 强度</label>
+                  <div class="convert-range-row">
+                    <input id="convert-bayer" type="range" min="0" max="100" step="5" value="60" disabled>
+                    <output id="convert-bayer-value" for="convert-bayer">60%</output>
+                  </div>
+                  <p class="convert-hint">仅 Bayer 有序抖动使用；0% 关闭强度，100% 最强。其它抖动模式不使用该值。</p>
+                </div>
+
+                <div class="convert-field">
+                  <label for="convert-edge">轮廓增强（Sobel）</label>
+                  <div class="convert-range-row">
+                    <input id="convert-edge" type="range" min="0" max="100" step="5" value="20">
+                    <output id="convert-edge-value" for="convert-edge">20%</output>
+                  </div>
+                </div>
+
+                <div class="convert-field">
+                  <label for="convert-speckle">色块优化</label>
+                  <div class="convert-range-row">
+                    <input id="convert-speckle" type="range" min="0" max="100" step="5" value="30">
+                    <output id="convert-speckle-value" for="convert-speckle">30%</output>
+                  </div>
+                </div>
+
+                <p class="convert-hint">Sobel 在低分辨率网格上增强轮廓；色块优化只替换缺乏邻域支持的孤立像素，保护透明边界、边缘和小细节。两项均为 0% 时保持基础转换结果。</p>
+              </section>
+
+              <div class="convert-actions">
+                <button id="btn-convert-apply" class="btn btn-block" type="button" disabled>导入为新建作品</button>
+                <button id="btn-convert-replace" class="btn btn-block" type="button" hidden disabled>替换当前帧</button>
+              </div>
+              <p class="convert-hint" id="convert-import-note">导入会创建新作品并切换到编辑器；当前没有活动作品。</p>
+            </aside>
+          </div>
+
+          <p class="convert-footnote">
+            转换结果可直接导入为新的像素作品，或在尺寸一致时替换当前帧；预览、四预设与独立 PNG 导出保持不变。
+          </p>
+        </div>
+      </section>
+
     </div>
   </div>
 
@@ -397,48 +609,112 @@
       <h2 id="size-modal-title" class="modal-title">新建画布</h2>
       <p class="modal-desc">选择预设尺寸，或在下方自定义。创建后不可更改。</p>
 
-      <div class="size-options">
-        <button class="size-card" type="button" data-width="16" data-height="16">
-          <strong>16 × 16</strong>
-          <span>图标 / 表情</span>
-        </button>
-        <button class="size-card" type="button" data-width="32" data-height="32">
-          <strong>32 × 32</strong>
-          <span>小角色 / 道具</span>
-        </button>
-        <button class="size-card" type="button" data-width="64" data-height="64">
-          <strong>64 × 64</strong>
-          <span>角色 / 细节</span>
-        </button>
-        <button class="size-card" type="button" data-width="96" data-height="96">
-          <strong>96 × 96</strong>
-          <span>中型场景</span>
-        </button>
-        <button class="size-card" type="button" data-width="128" data-height="128">
-          <strong>128 × 128</strong>
-          <span>场景 / 动画</span>
-        </button>
-        <button class="size-card" type="button" data-width="256" data-height="256">
-          <strong>256 × 256</strong>
-          <span>精细插画</span>
-        </button>
+      <div class="size-groups">
+        <section class="size-group">
+          <h3 class="size-group-title">正方形</h3>
+          <div class="size-options">
+            <button class="size-card" type="button" data-width="16" data-height="16">
+              <strong>16 × 16</strong>
+              <span>图标 / 表情</span>
+            </button>
+            <button class="size-card" type="button" data-width="32" data-height="32">
+              <strong>32 × 32</strong>
+              <span>小角色 / 道具</span>
+            </button>
+            <button class="size-card" type="button" data-width="64" data-height="64">
+              <strong>64 × 64</strong>
+              <span>角色 / 细节</span>
+            </button>
+            <button class="size-card" type="button" data-width="96" data-height="96">
+              <strong>96 × 96</strong>
+              <span>中型场景</span>
+            </button>
+            <button class="size-card" type="button" data-width="128" data-height="128">
+              <strong>128 × 128</strong>
+              <span>场景 / 动画</span>
+            </button>
+            <button class="size-card" type="button" data-width="256" data-height="256">
+              <strong>256 × 256</strong>
+              <span>精细插画</span>
+            </button>
+            <button class="size-card is-large" type="button" data-width="512" data-height="512"
+                    title="大画布：单帧约占 1.4MB 本地存储">
+              <strong>512 × 512</strong>
+              <span>大幅插画 / 背景</span>
+              <em class="size-tag">大画布</em>
+            </button>
+          </div>
+        </section>
+
+        <section class="size-group">
+          <h3 class="size-group-title">横向矩形</h3>
+          <div class="size-options">
+            <button class="size-card" type="button" data-width="64" data-height="32">
+              <strong>64 × 32</strong>
+              <span>横向小道具</span>
+            </button>
+            <button class="size-card" type="button" data-width="128" data-height="64">
+              <strong>128 × 64</strong>
+              <span>横版角色</span>
+            </button>
+            <button class="size-card" type="button" data-width="256" data-height="128">
+              <strong>256 × 128</strong>
+              <span>横版场景</span>
+            </button>
+            <button class="size-card is-large" type="button" data-width="512" data-height="256"
+                    title="大画布：单帧约占 0.7MB 本地存储">
+              <strong>512 × 256</strong>
+              <span>宽屏场景</span>
+              <em class="size-tag">大画布</em>
+            </button>
+          </div>
+        </section>
+
+        <section class="size-group">
+          <h3 class="size-group-title">纵向矩形</h3>
+          <div class="size-options">
+            <button class="size-card" type="button" data-width="32" data-height="64">
+              <strong>32 × 64</strong>
+              <span>纵向小物件</span>
+            </button>
+            <button class="size-card" type="button" data-width="64" data-height="128">
+              <strong>64 × 128</strong>
+              <span>立绘 / 竖向角色</span>
+            </button>
+            <button class="size-card" type="button" data-width="128" data-height="256">
+              <strong>128 × 256</strong>
+              <span>纵向场景</span>
+            </button>
+            <button class="size-card is-large" type="button" data-width="256" data-height="512"
+                    title="大画布：单帧约占 0.7MB 本地存储">
+              <strong>256 × 512</strong>
+              <span>竖屏插画 / 立绘</span>
+              <em class="size-tag">大画布</em>
+            </button>
+          </div>
+        </section>
       </div>
+
+      <p class="size-storage-hint">
+        512 画布属于大画布：512×512 单帧约占 1.4MB 本地存储，512×256 / 256×512 单帧约占 0.7MB。
+        作品仅保存在当前浏览器，帧数较多时可能触发存储空间不足。
+      </p>
 
       <div class="custom-size">
         <h3 class="custom-title">自定义尺寸</h3>
         <div class="custom-row">
           <label class="field">
             <span>宽</span>
-            <input id="custom-width" type="number" min="8" max="256" step="1" value="32" inputmode="numeric">
+            <input id="custom-width" type="number" min="8" max="512" step="1" value="32" inputmode="numeric">
           </label>
           <span class="times">×</span>
           <label class="field">
             <span>高</span>
-            <input id="custom-height" type="number" min="8" max="256" step="1" value="32" inputmode="numeric">
+            <input id="custom-height" type="number" min="8" max="512" step="1" value="32" inputmode="numeric">
           </label>
           <button id="btn-custom-create" class="btn btn-primary" type="button">创建</button>
         </div>
-        <p class="form-hint">宽、高均为 8～256 的整数，且总像素不超过 65536。</p>
+        <p class="form-hint">宽、高均为 8～512 的整数，且总像素不超过 262144（即 512×512）。</p>
         <p class="form-error" id="size-error" role="alert" hidden></p>
       </div>
 
@@ -484,18 +760,20 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="js/state.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/history.js"></script>
+  <script src="js/state.js?v=size2"></script>
+  <script src="js/renderer.js?v=size2"></script>
+  <script src="js/history.js?v=v1.0.0"></script>
   <script src="js/onion.js"></script>
   <script src="js/tools.js"></script>
-  <script src="js/exporter.js?v=phase4"></script>
+  <script src="js/exporter.js?v=size3"></script>
   <script src="js/playback.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/ui.js?v=phase4"></script>
+  <script src="js/storage.js?v=size2"></script>
+  <script src="js/ui.js?v=size2"></script>
   <script src="js/detail.js"></script>
-  <script src="js/studio.js?v=phase4"></script>
+  <script src="js/studio.js?v=convert0"></script>
+  <script src="js/convert-core.js?v=v1.0.0"></script>
+  <script src="js/convert.js?v=v1.0.0"></script>
   <script src="js/splash.js?v=splash1"></script>
-  <script src="js/main.js?v=phase4"></script>
+  <script src="js/main.js?v=convert0"></script>
 </body>
 </html>

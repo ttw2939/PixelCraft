@@ -69,6 +69,12 @@
     els.sheetSize = byId('sheet-size');
     els.btnSheetCancel = byId('btn-sheet-cancel');
     els.btnSheetExport = byId('btn-sheet-export');
+    els.zoomOut = byId('zoom-out');
+    els.zoomIn = byId('zoom-in');
+    els.zoomValue = byId('zoom-value');
+    els.zoomFit = byId('zoom-fit');
+    els.zoomReset = byId('zoom-reset');
+    els.zoomGrid = byId('zoom-grid');
     els.toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool-btn'));
     els.sizeCards = Array.prototype.slice.call(document.querySelectorAll('.size-card'));
   }
@@ -381,6 +387,23 @@
     startNew(width, height);
   }
 
+  /** 同步缩放工具栏：比例文字、网格开关状态、无作品时禁用。 */
+  function syncZoomUI() {
+    const hasProject = !!(PC.state && PC.state.project);
+    const buttons = [els.zoomOut, els.zoomIn, els.zoomFit, els.zoomReset, els.zoomGrid];
+    buttons.forEach(function (btn) {
+      if (btn) btn.disabled = !hasProject;
+    });
+    if (els.zoomValue) {
+      els.zoomValue.textContent = hasProject ? PC.renderer.getZoomPercent() + '%' : '—';
+    }
+    if (els.zoomGrid) {
+      const enabled = PC.renderer.isGridEnabled();
+      els.zoomGrid.classList.toggle('is-active', enabled);
+      els.zoomGrid.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    }
+  }
+
   function bindEvents() {
     els.toolButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -511,6 +534,22 @@
     els.btnSheetCancel.addEventListener('click', closeSheetModal);
     els.btnSheetExport.addEventListener('click', confirmSheetExport);
 
+    els.zoomOut.addEventListener('click', function () {
+      PC.renderer.zoomOut();
+    });
+    els.zoomIn.addEventListener('click', function () {
+      PC.renderer.zoomIn();
+    });
+    els.zoomFit.addEventListener('click', function () {
+      PC.renderer.fitToView();
+    });
+    els.zoomReset.addEventListener('click', function () {
+      PC.renderer.resetView();
+    });
+    els.zoomGrid.addEventListener('click', function () {
+      PC.renderer.toggleGrid();
+    });
+
     els.sheetPerRow.addEventListener('input', updateSheetInfo);
     els.sheetPerRow.addEventListener('change', function () {
       const project = PC.state.project;
@@ -559,14 +598,33 @@
     PC.state.on(refresh);
   }
 
+  const TIMELINE_THUMB_MAX = 40;
+
+  /** 时间轴缩略图的 CSS 显示尺寸，保持原有显示大小。 */
+  function timelineThumbSize(width, height) {
+    const scale = TIMELINE_THUMB_MAX / Math.max(width, height);
+    return {
+      width: Math.max(2, Math.round(width * scale)),
+      height: Math.max(2, Math.round(height * scale))
+    };
+  }
+
+  /** 缩略图背板尺寸：不放大，且最长边不超过上限。 */
+  function timelineThumbBackingSize(width, height) {
+    const scale = Math.min(1, TIMELINE_THUMB_MAX / Math.max(width, height));
+    return {
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale))
+    };
+  }
+
   function drawThumb(canvasEl, frame) {
     const project = PC.state.project;
     if (!project || !frame) return;
-    canvasEl.width = project.width;
-    canvasEl.height = project.height;
-    canvasEl.getContext('2d').putImageData(
-      new ImageData(frame.pixels, project.width, project.height), 0, 0
-    );
+    const size = timelineThumbBackingSize(project.width, project.height);
+    canvasEl.width = size.width;
+    canvasEl.height = size.height;
+    PC.renderer.drawPixelsScaled(canvasEl, frame.pixels, project.width, project.height);
   }
 
   function buildTimeline() {
@@ -575,10 +633,9 @@
     thumbCanvases = [];
     if (!project) return;
 
-    const maxSide = 40;
-    const scale = maxSide / Math.max(project.width, project.height);
-    const thumbW = Math.max(2, Math.round(project.width * scale));
-    const thumbH = Math.max(2, Math.round(project.height * scale));
+    const thumbSize = timelineThumbSize(project.width, project.height);
+    const thumbW = thumbSize.width;
+    const thumbH = thumbSize.height;
 
     project.frames.forEach(function (frame, index) {
       const item = document.createElement('button');
@@ -751,6 +808,7 @@
     els.infoSize.textContent = sizeLabel;
 
     syncTimeline();
+    syncZoomUI();
   }
 
   function init() {
@@ -767,6 +825,7 @@
     openWorkById: openWork,
     closeProject: closeProject,
     notify: showToast,
-    onPlaybackFrame: onPlaybackFrame
+    onPlaybackFrame: onPlaybackFrame,
+    onViewChange: syncZoomUI
   };
 })(window.PC = window.PC || {});

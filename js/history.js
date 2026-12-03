@@ -83,6 +83,11 @@
     pending = { frameId: frame.id, pixels: new Uint8ClampedArray(frame.pixels) };
   }
 
+  /** 放弃当前笔划：只清临时快照，不写入撤销栈。 */
+  function cancelStroke() {
+    pending = null;
+  }
+
   /** 笔划结束：与快照不同才入栈，返回是否真的记录了一条历史。 */
   function commitStroke() {
     if (!pending) return false;
@@ -178,6 +183,7 @@
   PC.history = {
     beginStroke: beginStroke,
     commitStroke: commitStroke,
+    cancelStroke: cancelStroke,
     undo: undo,
     redo: redo,
     canUndo: canUndo,

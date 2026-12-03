@@ -5,10 +5,11 @@
 (function (PC) {
   'use strict';
 
-  const PRESETS = [16, 32, 64, 96, 128, 256];
+  // 正方形预设目录；横向/纵向矩形与自定义尺寸在新建弹窗中维护。
+  const PRESETS = [16, 32, 64, 96, 128, 256, 512];
   const MIN_SIZE = 8;
-  const MAX_SIZE = 256;
-  const MAX_PIXELS = 65536;
+  const MAX_SIZE = 512;
+  const MAX_PIXELS = 262144;
 
   let project = null;
   let tool = 'pen';
@@ -53,20 +54,20 @@
       return '宽度和高度必须为整数。';
     }
     if (width < MIN_SIZE || width > MAX_SIZE) {
-      return '宽度需在 8～256 像素之间。';
+      return '宽度需在 ' + MIN_SIZE + '～' + MAX_SIZE + ' 像素之间。';
     }
     if (height < MIN_SIZE || height > MAX_SIZE) {
-      return '高度需在 8～256 像素之间。';
+      return '高度需在 ' + MIN_SIZE + '～' + MAX_SIZE + ' 像素之间。';
     }
     if (width * height > MAX_PIXELS) {
-      return '总像素数 ' + (width * height) + ' 超过上限 65536，请减小宽或高。';
+      return '总像素数 ' + (width * height) + ' 超过上限 ' + MAX_PIXELS + '，请减小宽或高。';
     }
     return '';
   }
 
   /**
    * 新建作品。尺寸只在此处写入，创建后不再提供修改入口。
-   * @param {number} width 8 ~ 256
+   * @param {number} width 8 ~ 512
    * @param {number} [height] 省略时创建正方形画布
    */
   function create(width, height) {

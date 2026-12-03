@@ -23,6 +23,7 @@
     views.gallery = byId('view-gallery');
     views.editor = byId('view-editor');
     views.detail = byId('view-detail');
+    views.convert = byId('view-convert');
 
     el.statTotal = byId('stat-total');
     el.statFav = byId('stat-fav');
@@ -74,6 +75,11 @@
       PC.detail.onLeave();
     }
 
+    // 离开图片转换页时通知模块取消未完成任务（Phase 0 无异步任务）
+    if (target !== 'convert' && PC.convert && PC.convert.onLeave) {
+      PC.convert.onLeave();
+    }
+
     // 离开编辑器时暂停动画，避免 rAF 在不可见页面继续运行
     if (target !== 'editor' && PC.playback && PC.playback.isPlaying()) {
       PC.playback.pause();
@@ -83,7 +89,7 @@
     el.navEditor.hidden = !PC.state.project;
 
     Object.keys(views).forEach(function (key) {
-      views[key].hidden = key !== viewKey;
+      if (views[key]) views[key].hidden = key !== viewKey;
     });
 
     navItems.forEach(function (btn) {
@@ -92,6 +98,11 @@
       if (active) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
+
+    // 进入图片转换页：确保页面已初始化（init 内部幂等，不会重复绑定）
+    if (target === 'convert' && PC.convert && PC.convert.onEnter) {
+      PC.convert.onEnter();
+    }
 
     if (target === 'gallery') {
       filterState.filter = name === 'favorites' ? 'favorite' : 'all';
@@ -201,18 +212,29 @@
 
   /* ============ 作品卡片 ============ */
 
+  const GALLERY_THUMB_MAX = 128;
+
+  /** 预览尺寸：不放大，且最长边不超过上限，保持宽高比。 */
+  function galleryThumbSize(width, height) {
+    const scale = Math.min(1, GALLERY_THUMB_MAX / Math.max(width, height));
+    return {
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale))
+    };
+  }
+
   function fillThumb(container, work) {
     const result = PC.storage.loadThumbnail(work.id);
     if (!result.ok) {
       container.classList.add('is-broken');
       return;
     }
+    const size = galleryThumbSize(result.width, result.height);
     const canvas = document.createElement('canvas');
     canvas.className = 'thumb-canvas';
-    canvas.width = result.width;
-    canvas.height = result.height;
-    const ctx = canvas.getContext('2d');
-    ctx.putImageData(new ImageData(result.pixels, result.width, result.height), 0, 0);
+    canvas.width = size.width;
+    canvas.height = size.height;
+    PC.renderer.drawPixelsScaled(canvas, result.pixels, result.width, result.height);
     container.appendChild(canvas);
   }
 

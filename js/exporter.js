@@ -5,6 +5,10 @@
   'use strict';
 
   let busy = false;
+  let canvasLimitsCache = null;
+
+  const FALLBACK_MAX_SIDE = 16384;
+  const PROBE_SIDES = [2048, 4096, 8192, 16384, 32767];
 
   function download(blob, filename) {
     const url = URL.createObjectURL(blob);
@@ -63,6 +67,77 @@
     };
   }
 
+  /**
+   * 运行时探测单边上限：用 height=1 的窄 Canvas 探测，避免分配大块像素内存。
+   * 不同浏览器上限不同，不能把 32767 当作所有浏览器的共同上限。
+   */
+  function probeMaxSide() {
+    let best = 0;
+    for (let i = 0; i < PROBE_SIDES.length; i++) {
+      const side = PROBE_SIDES[i];
+      try {
+        const probe = document.createElement('canvas');
+        probe.width = side;
+        probe.height = 1;
+        const probeCtx = probe.getContext('2d');
+        if (!probeCtx || probe.width !== side) break;
+        probeCtx.getImageData(0, 0, 1, 1);
+        best = side;
+      } catch (err) {
+        // 当前尺寸不支持；更高尺寸通常也不支持，直接采用已探测到的最大值。
+        break;
+      }
+    }
+    return best;
+  }
+
+  /** 保守面积上限：移动端 Safari 等环境更保守，桌面浏览器允许更大画布。 */
+  function conservativeAreaLimit() {
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    const ua = nav && nav.userAgent ? nav.userAgent : '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) ||
+      (nav && nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+    return isIOS ? 16777216 : 33554432;
+  }
+
+  /** 获取当前浏览器可安全创建的画布上限（单边 + 总面积）。 */
+  function getCanvasLimits() {
+    if (canvasLimitsCache) return canvasLimitsCache;
+
+    let maxSide = FALLBACK_MAX_SIDE;
+    try {
+      if (typeof document !== 'undefined' && document.createElement) {
+        const probed = probeMaxSide();
+        if (probed > 0) maxSide = probed;
+      }
+    } catch (err) {
+      // 探测失败时使用保守值
+    }
+
+    const maxArea = Math.min(conservativeAreaLimit(), maxSide * maxSide);
+    canvasLimitsCache = { maxSide: maxSide, maxArea: maxArea };
+    return canvasLimitsCache;
+  }
+
+  /** 在创建导出 Canvas 前检查最终尺寸；超限时返回可展示给用户的原因与建议。 */
+  function checkSheetSize(layout) {
+    const limits = getCanvasLimits();
+    const width = layout.width;
+    const height = layout.height;
+    const area = width * height;
+    if (width <= limits.maxSide && height <= limits.maxSide && area <= limits.maxArea) {
+      return { ok: true };
+    }
+    const maxMegapixels = Math.round(limits.maxArea / 1048576);
+    return {
+      ok: false,
+      message: '导出失败：精灵图尺寸 ' + width + ' × ' + height +
+        ' 超过当前浏览器可安全创建的上限（单边最大 ' + limits.maxSide +
+        ' 像素，总面积约 ' + maxMegapixels + ' 百万像素）。\n' +
+        '建议：减少帧数、调整“每行帧数”让宽高更均衡，或拆分为多张精灵图后重试。'
+    };
+  }
+
   /** 按帧的真实像素生成精灵图（不经过洋葱皮 / 网格等显示层）。 */
   function buildSheet(project, perRow) {
     const layout = sheetLayout(project.frames.length, project.width, project.height, perRow);
@@ -90,6 +165,14 @@
 
     busy = true;
     try {
+      const layout = sheetLayout(project.frames.length, project.width, project.height, perRow);
+      const sizeCheck = checkSheetSize(layout);
+      if (!sizeCheck.ok) {
+        busy = false;
+        window.alert(sizeCheck.message);
+        return;
+      }
+
       const sheet = buildSheet(project, perRow);
       sheet.toBlob(function (blob) {
         if (blob) {
@@ -109,6 +192,8 @@
     exportPNG: exportPNG,
     exportSpriteSheet: exportSpriteSheet,
     sheetLayout: sheetLayout,
-    buildSheet: buildSheet
+    buildSheet: buildSheet,
+    getCanvasLimits: getCanvasLimits,
+    checkSheetSize: checkSheetSize
   };
 })(window.PC = window.PC || {});
